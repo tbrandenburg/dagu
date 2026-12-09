@@ -1,0 +1,43 @@
+name: Regenerate API for issue 3981
+on:
+  push:
+    branches:
+      - maintenance/3981-regenerate-api
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    if: github.repository == 'tbrandenburg/dagu'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: feat/3981-step-output-links
+      - name: Check expected branch head
+        run: test "$(git rev-parse HEAD)" = "b5a2a67e5a0122bd5cefddcaf846c16a80a6d5fa"
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+        with:
+          version: 10
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: "20"
+      - name: Generate Go API
+        run: make api
+      - name: Generate TypeScript API
+        working-directory: ui
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm gen:api
+      - name: Commit only generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- api/v1/api.gen.go ui/src/api/v1/schema.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate Go and TypeScript API types for output links"
+            git push origin HEAD:refs/heads/feat/3981-step-output-links
+          fi
